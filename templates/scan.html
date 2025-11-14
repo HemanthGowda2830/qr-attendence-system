@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}Scan QR Code{% endblock %}
+
+{% block content %}
+<section class="py-3">
+    <div class="page-hero alt mb-4">
+        <p class="hero-eyebrow text-white-50">Secure check-in</p>
+        <h1 class="h4 mb-2">Scan the live QR shared by your instructor.</h1>
+        <p class="hero-subtitle">We verify your attendance with device-bound QR tokens, GPS proximity, and timestamps that auto-sync to the cloud.</p>
+        <div class="hero-pills mt-3">
+            <span class="hero-pill"><i class="bi bi-geo-alt"></i>Location locked</span>
+            <span class="hero-pill"><i class="bi bi-camera-video"></i>Camera secure</span>
+            <span class="hero-pill"><i class="bi bi-cloud-check"></i>Auto sync</span>
+        </div>
+    </div>
+
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-body">
+                    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm mb-3">
+                        <i class="bi bi-arrow-left"></i> Back to dashboard
+                    </a>
+                    <p class="eyebrow text-uppercase text-muted mb-2">Check-in guide</p>
+                    <h3 class="h4 mb-3">Scan the live QR shown by your instructor</h3>
+                    <p class="text-muted mb-4">We capture your current location and time stamp to verify that you are in range for this session.</p>
+                    <ol class="text-muted small ps-3">
+                        <li class="mb-2">Allow camera and location permissions when prompted.</li>
+                        <li class="mb-2">Hold your phone steady until the QR token is recognized.</li>
+                        <li class="mb-2">Stay on this screen while we confirm your attendance.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card qr-spotlight h-100">
+                <div class="card-body text-center">
+                    {% csrf_token %}
+                    <h4 class="mb-3">Live scanner</h4>
+                    <p class="text-white-50 mb-4">Camera feed and location stay secure on your device until you submit.</p>
+                    <div id="qr-reader" class="mx-auto" style="width: 100%; max-width: 420px;"></div>
+                    <div id="qr-reader-results" class="mt-4"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- This is the library for scanning QR codes -->
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+<!-- This is all the JavaScript for scanning, getting GPS, and sending data -->
+<script>
+    const resultsDiv = document.getElementById('qr-reader-results');
+    const csrfToken = document.querySelector('input[name=csrfmiddlewaretoken]').value;
+    let html5QrcodeScanner; // We will initialize this later
+
+    /**
+     * This function is called when a QR code is successfully scanned.
+     */
+    function onScanSuccess(decodedText, decodedResult) {
+        // 1. Stop scanning immediately
+        html5QrcodeScanner.clear();
+        
+        // 2. Inform the user you are getting their location
+        resultsDiv.innerHTML = `<div class="alert alert-info">QR Code scanned. Getting your location...</div>`;
+
+        // 3. Get the user's geolocation
+        if (!navigator.geolocation) {
+            resultsDiv.innerHTML = `<div class="alert alert-danger">Geolocation is not supported by your browser.</div>`;
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                // 4. Location successful: send all data to the server
+                const latitude = position.coords.latitude;
+                const longitude = position.coords.longitude;
+                resultsDiv.innerHTML = `<div class="alert alert-info">Location found. Processing attendance...</div>`;
+                sendTokenToServer(decodedText, latitude, longitude);
+            },
+            (error) => {
+                // 5. Location failed: show a specific error
+                console.error('Geolocation Error:', error);
+                let errorMessage = 'An unknown error occurred while getting your location.';
+                if (error.code === error.PERMISSION_DENIED) {
+                    errorMessage = 'You must grant permission to access your location to check in.';
+                } else if (error.code === error.POSITION_UNAVAILABLE) {
+                    errorMessage = 'Your location information is unavailable. Please check your GPS.';
+                } else if (error.code === error.TIMEOUT) {
+                    errorMessage = 'The request to get your location timed out.';
+                }
+                resultsDiv.innerHTML = `<div class="alert alert-danger">${errorMessage}</div>`;
+                
+                // Add a button to try scanning again
+                resultsDiv.innerHTML += `<button class="btn btn-primary mt-2" onclick="startScanner()">Scan Again</button>`;
+            },
+            {
+                // Request high accuracy for the GPS
+                enableHighAccuracy: true, 
+                timeout: 10000, // 10 seconds
+                maximumAge: 0
+            }
+        );
+    }
+
+    /**
+     * This function is called for non-critical scan errors (e.g., "QR code not found")
+     */
+    function onScanError(errorMessage) {
+        // We can ignore these errors
+    }
+
+    /**
+     * This function sends the scanned token AND the GPS coordinates to the server.
+     */
+    function sendTokenToServer(token, latitude, longitude) {
+        fetch("{% url 'scan_qr' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': csrfToken
+            },
+            // Add latitude and longitude to the request body
+            body: `session_token=${token}&latitude=${latitude}&longitude=${longitude}`
+        })
+        .then(response => response.json().then(data => ({ok: response.ok, data})))
+        .then(({ok, data}) => {
+            if (ok) {
+                // Success
+                resultsDiv.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
+            } else {
+                // Show the specific error from the server (e.g., "You are too far away")
+                resultsDiv.innerHTML = `<div class="alert alert-danger">${data.message}</div>`;
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            resultsDiv.innerHTML = `<div class="alert alert-danger">An unexpected error occurred.</div>`;
+        });
+    }
+    
+    /**
+     * We wrap the scanner start in a function so we can call it again if location fails
+     */
+    function startScanner() {
+        // Clear any old messages
+        resultsDiv.innerHTML = '';
+        
+        // Initialize the scanner
+        html5QrcodeScanner = new Html5QrcodeScanner(
+            "qr-reader", 
+            { 
+                fps: 10, 
+                qrbox: 250,
+                supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_CAMERA]
+            },
+            false // verbose = false
+        );
+        html5QrcodeScanner.render(onScanSuccess, onScanError);
+    }
+
+    // Start the scanner when the page loads
+    window.addEventListener('DOMContentLoaded', startScanner);
+</script>
+{% endblock %}

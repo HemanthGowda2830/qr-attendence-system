@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% load tz %}
+
+{% block title %}Live Attendance{% endblock %}
+
+{% block content %}
+<section class="py-3">
+    <div class="page-hero mb-4">
+        <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+            <div>
+                <p class="hero-eyebrow">Live session</p>
+                <h1 class="h4 mb-2">{{ session.course.name }}</h1>
+                <p class="hero-subtitle mb-2">QR tokens refresh every 10 seconds until the timer expires. Keep this code visible for the entire session.</p>
+                <div class="hero-pills">
+                    <span class="hero-pill"><i class="bi bi-clock-history"></i>Auto refresh</span>
+                    <span class="hero-pill"><i class="bi bi-people"></i>Instant roster sync</span>
+                </div>
+            </div>
+            <div class="hero-actions">
+                <a href="{% url 'course_detail' session.course.id %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Course details
+                </a>
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-house"></i> Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-5 text-center">
+            <div class="card qr-spotlight">
+                <div class="card-header bg-transparent border-0 d-flex justify-content-between align-items-center text-white">
+                    <span class="fw-semibold">Scan this code</span>
+                    <span id="countdown-timer" class="badge bg-danger">Loading…</span>
+                </div>
+                <div class="card-body qr-live-card">
+                    <div id="qr-code-container"
+                         data-session-id="{{ session.token }}"
+                         data-initial-token="{{ session.active_token }}"
+                         data-session-end-time="{{ session_end_time_iso }}"
+                         data-refresh-url="{% url 'refresh_qr_token' session.token %}"
+                         data-live-url="{% url 'get_live_attendance' session.token %}">
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-7">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Live attendance</h5>
+                    <span class="badge badge-soft">Checked-in: <span id="attendee-count">0</span></span>
+                </div>
+                <div class="card-body sticky-table" style="max-height: 420px;">
+                    <ul class="list-group list-group-flush" id="attendee-list">
+                        <li id="no-attendees" class="list-group-item text-muted text-center">No students have checked in yet.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Import the JavaScript QR Code generation library #}
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+<script>
+    // --- SETUP VARIABLES ---
+    const qrContainer = document.getElementById('qr-code-container');
+    
+    // Read all dynamic values from the 'data-' attributes
+    const sessionId = qrContainer.dataset.sessionId;
+    const initialToken = qrContainer.dataset.initialToken;
+    const sessionEndTime = new Date(qrContainer.dataset.sessionEndTime);
+    const refreshUrl = qrContainer.dataset.refreshUrl;
+    const liveUrl = qrContainer.dataset.liveUrl; // This will now be the correct URL
+
+    const timerDisplay = document.getElementById('countdown-timer');
+    const attendeeList = document.getElementById('attendee-list');
+    const attendeeCount = document.getElementById('attendee-count');
+    const noAttendeesMessage = document.getElementById('no-attendees');
+
+    // Create the QR Code object
+    var qrcode = new QRCode(qrContainer, {
+        width: 300,
+        height: 300,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+    });
+
+    // --- FUNCTIONS ---
+
+    // Function to generate/update the QR code
+    function generateQR(token) {
+        // Clear the container before making a new code
+        // This prevents multiple QR codes from stacking
+        qrContainer.innerHTML = ''; 
+        qrcode.makeCode(token);
+    }
+
+    // Function to update the 5-minute session countdown
+    function updateCountdown() {
+        const now = new Date();
+        const timeLeft = sessionEndTime.getTime() - now.getTime();
+
+        if (timeLeft <= 0) {
+            timerDisplay.textContent = "Session Expired";
+            timerDisplay.className = "badge bg-danger";
+            qrContainer.innerHTML = "<h3 class='text-danger'>Session Expired</h3>";
+            // Stop all intervals
+            clearInterval(qrRefreshInterval);
+            clearInterval(countdownInterval);
+            clearInterval(liveAttendanceInterval);
+            return;
+        }
+
+        const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((timeLeft % (1000 * 60)) / 1000);
+        
+        const displaySeconds = seconds < 10 ? '0' + seconds : seconds;
+        timerDisplay.textContent = `Expires in: ${minutes}:${displaySeconds}`;
+        
+        if (minutes < 1) {
+            timerDisplay.classList.toggle('bg-danger');
+            timerDisplay.classList.toggle('bg-warning');
+        } else {
+            timerDisplay.className = "badge bg-primary";
+        }
+    }
+
+    // Function to refresh the QR token from the server
+    function refreshToken() {
+        if (new Date() > sessionEndTime) return; 
+
+        // Use the 'refreshUrl' variable
+        fetch(refreshUrl)
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    generateQR(data.token);
+                }
+            })
+            .catch(error => console.error('Error refreshing token:', error));
+    }
+
+    // Function to fetch the live attendance list
+    function fetchAttendees() {
+        if (new Date() > sessionEndTime) return; 
+        
+        // Use the 'liveUrl' variable
+        fetch(liveUrl)
+            .then(response => response.json())
+            .then(data => {
+                attendeeList.innerHTML = '';
+                if (data.attendees.length > 0) {
+                    data.attendees.forEach(attendee => {
+                        const li = document.createElement('li');
+                        li.className = 'list-group-item d-flex justify-content-between align-items-center';
+                        li.innerHTML = `
+                            <span>${attendee.name}</span>
+                            <span class="badge bg-primary rounded-pill">${attendee.time}</span>
+                        `;
+                        attendeeList.appendChild(li);
+                    });
+                } else {
+                    attendeeList.appendChild(noAttendeesMessage);
+                }
+                attendeeCount.textContent = data.attendees.length;
+            })
+            .catch(error => console.error('Error fetching attendance:', error));
+    }
+
+    // --- INITIALIZE PAGE ---
+    
+    // Generate the first QR code immediately
+    generateQR(initialToken);
+    
+    // Start all the repeating functions
+    updateCountdown(); 
+    fetchAttendees();  
+
+    // Set intervals
+    const countdownInterval = setInterval(updateCountdown, 1000); 
+    const qrRefreshInterval = setInterval(refreshToken, 10000); 
+    const liveAttendanceInterval = setInterval(fetchAttendees, 3000); 
+</script>
+{% endblock %}

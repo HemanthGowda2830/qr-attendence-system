@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block title %}Create Account{% endblock %}
+
+{% block content %}
+<div class="page-hero mb-4">
+    <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+        <div>
+            <p class="hero-eyebrow">Student onboarding</p>
+            <h1 class="display-6 fw-semibold mb-2">Create a synced attendance identity.</h1>
+            <p class="hero-subtitle mb-2">Enroll once, then scan QR codes with device-bound security wherever your classes meet.</p>
+            <div class="hero-pills">
+                <span class="hero-pill"><i class="bi bi-check2-circle"></i>Faculty approval</span>
+                <span class="hero-pill"><i class="bi bi-cloud-sync"></i>Cloud backup</span>
+                <span class="hero-pill"><i class="bi bi-phone"></i>Mobile ready</span>
+            </div>
+        </div>
+        <div class="hero-actions">
+            <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-lg">
+                <i class="bi bi-box-arrow-in-right"></i>Already registered?
+            </a>
+        </div>
+    </div>
+</div>
+<section class="row g-4 align-items-center py-4">
+    <div class="col-lg-6 order-lg-2">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body p-4 p-lg-5">
+                <p class="eyebrow text-uppercase text-muted mb-1">Student onboarding</p>
+                <h2 class="mb-3">Create your student account</h2>
+                <p class="text-muted mb-4">Enroll in courses, scan live QR codes, and keep a personal record of every class you attend.</p>
+
+                <div class="timeline">
+                    <div class="timeline-item">
+                        <h6 class="fw-semibold mb-1">1. Complete the form</h6>
+                        <p class="text-muted small mb-0">We use this information to connect you with your institution’s roster.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <h6 class="fw-semibold mb-1">2. Await verification</h6>
+                        <p class="text-muted small mb-0">Admins approve new students before granting access to dashboards.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <h6 class="fw-semibold mb-1">3. Start scanning</h6>
+                        <p class="text-muted small mb-0">Check in to a class in seconds using live QR codes from your instructors.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="form-panel">
+            <div class="mb-4">
+                <p class="eyebrow mb-1">Step 1</p>
+                <h2 class="mb-2">Tell us who you are</h2>
+                <p class="text-muted mb-0">All fields are required so that we can connect your account to faculty-managed rosters.</p>
+            </div>
+            <form method="post" class="d-flex flex-column gap-3">
+                {% csrf_token %}
+                {% for field in form %}
+                    <div>
+                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}
+                            <small class="text-muted d-block">{{ field.help_text }}</small>
+                        {% endif %}
+                        {% for error in field.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-primary w-100 py-2">Create account</button>
+            </form>
+            <p class="text-center text-muted mt-4 mb-0">
+                Already registered?
+                <a href="{% url 'login' %}" class="fw-semibold">Sign in</a>
+            </p>
+        </div>
+    </div>
+</section>
+{% endblock %}

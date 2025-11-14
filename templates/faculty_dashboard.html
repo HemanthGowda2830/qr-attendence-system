@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+
+{% block title %}Faculty Dashboard{% endblock %}
+
+{% block content %}
+<section class="py-3">
+    <div class="page-hero mb-4">
+        <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-center justify-content-between">
+            <div>
+                <p class="hero-eyebrow">Teaching overview</p>
+                <h1 class="display-6 fw-semibold mb-2">Welcome back, {{ user.get_full_name|default:user.username }}.</h1>
+                <p class="hero-subtitle mb-0">Launch new courses, run QR-powered sessions, and keep attendance risk in check with proactive insights.</p>
+                <div class="hero-pills mt-3">
+                    <span class="hero-pill"><i class="bi bi-journal-text"></i>{{ courses|length|default:0 }} active courses</span>
+                    <span class="hero-pill"><i class="bi bi-broadcast"></i>Live QR ready</span>
+                </div>
+            </div>
+            <div class="hero-actions">
+                <a href="{% url 'course_create' %}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle me-2"></i>Create new course
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row row-cols-1 row-cols-md-2 g-4">
+        {% for course in courses %}
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div>
+                                <h5 class="mb-1">{{ course.name }}</h5>
+                                <p class="text-muted small mb-0">Code: {{ course.course_code }}</p>
+                            </div>
+                            <span class="badge badge-soft text-uppercase">{{ course.students.count }} Enrolled</span>
+                        </div>
+                        <p class="text-muted small mb-4">Keep QR sessions running smoothly and review detailed attendance analytics in real time.</p>
+                        <div class="mt-auto d-flex flex-wrap gap-2">
+                            <a href="{% url 'course_detail' course.id %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-eye me-1"></i>Details
+                            </a>
+                            <a href="{% url 'faculty_report' course.id %}" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-journal-text me-1"></i>Full history
+                            </a>
+                            <a href="{% url 'start_session' course.id %}" class="btn btn-primary btn-sm">
+                                <i class="bi bi-qr-code-scan me-1"></i>Start session
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="col">
+                <div class="card border-dashed h-100">
+                    <div class="card-body d-flex flex-column justify-content-center text-center">
+                        <h5 class="mb-2">No courses yet</h5>
+                        <p class="text-muted mb-4">Create your first course to begin generating QR attendance sessions.</p>
+                        <a href="{% url 'course_create' %}" class="btn btn-primary btn-sm w-auto mx-auto">
+                            <i class="bi bi-plus-circle me-1"></i>Create course
+                        </a>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

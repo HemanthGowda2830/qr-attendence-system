@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Dashboard{% endblock %}
+
+{% block content %}
+<section class="py-3">
+    <div class="page-hero mb-4">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+            <div>
+                <p class="hero-eyebrow">Today</p>
+                <h1 class="display-6 fw-semibold mb-2">You’re set for class, {{ user.get_full_name|default:user.username }}.</h1>
+                <p class="hero-subtitle mb-0">Scan live codes instantly and keep tabs on your attendance health across every enrolled course.</p>
+                <div class="hero-pills mt-3">
+                    <span class="hero-pill"><i class="bi bi-mortarboard"></i>{{ course_data|length|default:0 }} courses</span>
+                    <span class="hero-pill"><i class="bi bi-graph-up"></i>Realtime insights</span>
+                </div>
+            </div>
+            <div class="hero-actions">
+                <a href="{% url 'scan_qr' %}" class="btn btn-primary btn-lg">
+                    <i class="bi bi-qr-code-scan me-2"></i>Scan attendance QR
+                </a>
+                <a href="#course-grid" class="btn btn-outline-secondary btn-lg">
+                    <i class="bi bi-list-task me-2"></i>View courses
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div id="course-grid" class="row g-4">
+        {% if course_data %}
+            {% for data in course_data %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <h5 class="mb-1">{{ data.course.name }}</h5>
+                                    <p class="text-muted small mb-0">Code: {{ data.course.course_code }}</p>
+                                </div>
+                                {% if data.percentage >= 85 %}
+                                    <span class="status-chip present"><i class="bi bi-check-circle-fill"></i>{{ data.percentage }}%</span>
+                                {% elif data.percentage >= 60 %}
+                                    <span class="status-chip bg-warning text-dark"><i class="bi bi-exclamation-circle"></i>{{ data.percentage }}%</span>
+                                {% else %}
+                                    <span class="status-chip absent"><i class="bi bi-x-circle"></i>{{ data.percentage }}%</span>
+                                {% endif %}
+                            </div>
+                            <p class="text-muted small mb-3">
+                                Instructor: {{ data.course.faculty.user.get_full_name|default:data.course.faculty.user.username }}
+                            </p>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold">{{ data.present }} of {{ data.total }} sessions</span>
+                                    <span class="text-muted small">{{ data.percentage }}%</span>
+                                </div>
+                                <div class="progress" style="height: 12px;">
+                                    {% if data.percentage >= 85 %}
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ data.percentage }}%;" aria-valuenow="{{ data.percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    {% elif data.percentage >= 60 %}
+                                        <div class="progress-bar bg-warning" role="progressbar" style="width: {{ data.percentage }}%;" aria-valuenow="{{ data.percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    {% else %}
+                                        <div class="progress-bar bg-danger" role="progressbar" style="width: {{ data.percentage }}%;" aria-valuenow="{{ data.percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="mt-auto d-flex gap-2">
+                                <a href="{% url 'student_history' data.course.id %}" class="btn btn-outline-primary btn-sm w-100">
+                                    <i class="bi bi-journal-text me-1"></i>History
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="col">
+                <div class="card border-dashed text-center p-5">
+                    <h5>No courses yet</h5>
+                    <p class="text-muted mb-0">Contact your faculty or administrator to be added to a course.</p>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

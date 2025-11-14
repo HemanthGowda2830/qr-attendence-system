@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ course.name }} · Details{% endblock %}
+
+{% block content %}
+<section class="py-3">
+    <div class="page-hero mb-4">
+        <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+            <div>
+                <p class="hero-eyebrow">Course overview</p>
+                <h1 class="h3 mb-2">{{ course.name }}</h1>
+                <p class="hero-subtitle mb-2">Code {{ course.course_code }} · Led by {{ course.faculty.user.get_full_name|default:course.faculty.user.username }}</p>
+                <div class="hero-pills">
+                    <span class="hero-pill"><i class="bi bi-people"></i>{{ course.students.count }} enrolled</span>
+                    <span class="hero-pill"><i class="bi bi-clock-history"></i>Live QR ready</span>
+                </div>
+            </div>
+            <div class="hero-actions">
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Dashboard
+                </a>
+                <a href="{% url 'faculty_report' course.id %}" class="btn btn-outline-primary">
+                    <i class="bi bi-journal-text"></i> Full report
+                </a>
+                <a href="{% url 'start_session' course.id %}" class="btn btn-primary">
+                    <i class="bi bi-qr-code-scan me-1"></i>Start session
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="mb-3">Course basics</h5>
+                    <dl class="row mb-0">
+                        <dt class="col-5 text-muted small">Instructor</dt>
+                        <dd class="col-7 fw-semibold">{{ course.faculty.user.get_full_name|default:course.faculty.user.username }}</dd>
+                        <dt class="col-5 text-muted small">Course code</dt>
+                        <dd class="col-7 fw-semibold">{{ course.course_code }}</dd>
+                        <dt class="col-5 text-muted small">Enrolled students</dt>
+                        <dd class="col-7 fw-semibold">{{ course.students.count }}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0">Enrolled students</h5>
+                        <span class="badge badge-soft">{{ course.students.count }} active</span>
+                    </div>
+                    <div class="sticky-table">
+                        <ul class="list-group list-group-flush">
+                            {% for student in course.students.all %}
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span>{{ student.user.get_full_name|default:student.user.username }}</span>
+                                    <span class="badge badge-soft text-uppercase">Student</span>
+                                </li>
+                            {% empty %}
+                                <li class="list-group-item text-center text-muted py-4">
+                                    No students are enrolled in this course yet.
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
